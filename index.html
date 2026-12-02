@@ -79,6 +79,9 @@ input[type=color]{width:100%;height:42px;padding:3px;border:1px solid var(--line
         <label><input type="radio" name="tpl" value="classic" checked><span>ক্লাসিক</span></label>
         <label><input type="radio" name="tpl" value="overlay"><span>ওভারলে</span></label>
         <label><input type="radio" name="tpl" value="breaking"><span>ব্রেকিং</span></label>
+        <label><input type="radio" name="tpl" value="frame"><span>ফ্রেম</span></label>
+        <label><input type="radio" name="tpl" value="center"><span>সেন্টার</span></label>
+        <label><input type="radio" name="tpl" value="highlight"><span>হাইলাইট</span></label>
       </div>
     </div>
     <div>
@@ -168,9 +171,9 @@ function pic(x, y, w, h) { img ? cover(img, x, y, w, h) : placeholder(x, y, w, h
 
 function meta(x, y, color, align) {
   ctx.font = '600 30px "Hind Siliguri",sans-serif';
-  ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.textAlign = align || 'left';
-  ctx.fillText($('source').value, x, y);
-  if (align === 'right') ctx.fillText($('date').value, x, y);
+  ctx.fillStyle = color; ctx.textBaseline = 'middle';
+  ctx.textAlign = align === 'right' ? 'right' : 'left';
+  ctx.fillText(align === 'right' ? $('date').value : $('source').value, x, y);
   ctx.textAlign = 'left';
 }
 
@@ -219,6 +222,53 @@ function render() {
     meta(pad, H - 42, accent);
     meta(W - pad, H - 42, '#6b6b85', 'right');
   }
+
+  if (t === 'frame') {
+    ctx.fillStyle = '#f6f3ec'; ctx.fillRect(0, 0, W, H);
+    const m = Math.round(W * 0.05), ih = Math.round(H * 0.52);
+    ctx.save(); ctx.beginPath(); ctx.roundRect(m, m, W - m * 2, ih, 26); ctx.clip();
+    pic(m, m, W - m * 2, ih); ctx.restore();
+    const ty = m + ih + 28;
+    ctx.fillStyle = accent; ctx.fillRect(m, ty, 90, 8);
+    headline(text, m, ty + 24, W - m * 2, H - ty - 24 - 100, '#16162a', Math.round(W * 0.058), 32);
+    meta(m, H - 52, accent);
+    meta(W - m, H - 52, '#6b6b85', 'right');
+  }
+
+  if (t === 'center') {
+    pic(0, 0, W, H);
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(0, 0, W, H);
+    meta(pad, 64, '#fff');
+    meta(W - pad, 64, 'rgba(255,255,255,.85)', 'right');
+    const bw = W - pad * 2, bh = Math.round(H * 0.46), by = Math.round((H - bh) / 2);
+    ctx.fillStyle = accent; ctx.fillRect(pad, by, bw, bh);
+    ctx.fillStyle = '#fff'; ctx.fillRect(pad, by, bw, 8);
+    headline(text, pad + 40, by + 30, bw - 80, bh - 60, '#fff', Math.round(W * 0.06), 32);
+  }
+
+  if (t === 'highlight') {
+    pic(0, 0, W, H);
+    const g = ctx.createLinearGradient(0, H * 0.45, 0, H);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.7)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const fam = '"Noto Serif Bengali","Hind Siliguri",serif', maxW = W - pad * 2 - 40, maxH = H * 0.42;
+    let size = Math.round(W * 0.056), lines;
+    for (; size >= 30; size -= 2) {
+      ctx.font = `800 ${size}px ${fam}`;
+      lines = wrap(text, maxW);
+      if (lines.length * size * 1.5 <= maxH) break;
+    }
+    let y = H - 110 - lines.length * size * 1.5;
+    ctx.textBaseline = 'top';
+    lines.forEach(l => {
+      const w = ctx.measureText(l).width;
+      ctx.fillStyle = accent; ctx.fillRect(pad, y, w + 40, size * 1.4);
+      ctx.fillStyle = '#fff'; ctx.fillText(l, pad + 20, y + size * 0.1);
+      y += size * 1.5;
+    });
+    meta(pad, H - 56, '#fff');
+    meta(W - pad, H - 56, 'rgba(255,255,255,.85)', 'right');
+  }
 }
 
 async function draw() {
@@ -242,7 +292,7 @@ $('file').addEventListener('change', e => {
     .catch(() => setStatus('ছবিটি খোলা যায়নি। অন্য ফাইল দিন।', true));
 });
 
-async function fetchHtml(url) {
+async function viaProxy(url) {
   const proxies = [
     u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
     u => 'https://corsproxy.io/?' + encodeURIComponent(u)
@@ -250,38 +300,49 @@ async function fetchHtml(url) {
   for (const p of proxies) {
     try {
       const r = await fetch(p(url));
-      if (r.ok) return await r.text();
+      if (!r.ok) continue;
+      const d = new DOMParser().parseFromString(await r.text(), 'text/html');
+      const m = n => (d.querySelector(`meta[property="${n}"],meta[name="${n}"]`) || {}).content || '';
+      const title = (m('og:title') || m('twitter:title') || d.title || '').trim();
+      const image = m('og:image') || m('twitter:image');
+      if (title || image) return { title, image, site: m('og:site_name') };
     } catch (e) {}
   }
-  throw new Error('fetch failed');
+  return null;
+}
+
+async function getMeta(url) {
+  try {
+    const r = await fetch('/api/fetch?url=' + encodeURIComponent(url));
+    if (r.ok) { const j = await r.json(); if (j.title || j.image) return j; }
+  } catch (e) {}
+  return await viaProxy(url);
+}
+
+async function getImage(src) {
+  const tries = ['/api/img?url=' + encodeURIComponent(src), 'https://wsrv.nl/?url=' + encodeURIComponent(src)];
+  for (const t of tries) { try { return await loadImage(t); } catch (e) {} }
+  return null;
 }
 
 $('loadBtn').addEventListener('click', async () => {
   const url = $('link').value.trim();
   if (!/^https?:\/\//i.test(url)) { setStatus('সঠিক লিংক দিন (https:// দিয়ে শুরু)।', true); return; }
   const btn = $('loadBtn'); btn.disabled = true; setStatus('নিউজ লোড হচ্ছে...');
-  try {
-    const html = await fetchHtml(url);
-    const d = new DOMParser().parseFromString(html, 'text/html');
-    const m = n => (d.querySelector(`meta[property="${n}"],meta[name="${n}"]`) || {}).content || '';
-    const title = (m('og:title') || m('twitter:title') || (d.title || '')).trim();
-    const site = (m('og:site_name') || new URL(url).hostname.replace(/^www\./, '')).trim();
-    let image = m('og:image') || m('twitter:image');
-    if (title) $('headline').value = title.replace(/\s*[|\-–—]\s*[^|\-–—]{2,30}$/, '').trim() || title;
-    $('source').value = site;
-    if (image) {
-      image = new URL(image, url).href;
-      try {
-        img = await loadImage('https://wsrv.nl/?url=' + encodeURIComponent(image));
-        setStatus('শিরোনাম আর ছবি বসে গেছে।');
-      } catch (e) {
-        setStatus('শিরোনাম বসেছে, কিন্তু ছবি আসেনি। ছবি ফাইল আপলোড করুন।', true);
-      }
-    } else setStatus('শিরোনাম বসেছে। এই পেজে ছবি পাওয়া যায়নি, ফাইল আপলোড করুন।', true);
-    draw();
-  } catch (e) {
+  const d = await getMeta(url);
+  if (!d) {
     setStatus('লিংক থেকে ডেটা আনা যায়নি। শিরোনাম লিখুন আর ছবি আপলোড করুন।', true);
+    btn.disabled = false; return;
   }
+  if (d.title) $('headline').value = d.title.replace(/\s*[|–—]\s*[^|–—]{2,30}$/, '').trim() || d.title;
+  $('source').value = d.site || new URL(url).hostname.replace(/^www\./, '');
+  if (d.image) {
+    let abs = d.image; try { abs = new URL(d.image, url).href; } catch (e) {}
+    const i = await getImage(abs);
+    if (i) { img = i; setStatus('শিরোনাম আর ছবি বসে গেছে।'); }
+    else setStatus('শিরোনাম বসেছে, কিন্তু ছবি আসেনি। ছবি ফাইল আপলোড করুন।', true);
+  } else setStatus('শিরোনাম বসেছে। এই পেজে ছবি পাওয়া যায়নি, ফাইল আপলোড করুন।', true);
+  draw();
   btn.disabled = false;
 });
 
