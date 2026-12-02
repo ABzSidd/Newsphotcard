@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#4f46e5">
+<title>নিউজ ফটো কার্ড জেনারেটর</title>
+<meta name="description" content="নিউজের লিংক দিন — শিরোনাম আর ছবি বসে স্বয়ংক্রিয়ভাবে প্রফেশনাল ফটো কার্ড রেডি হয়ে যাবে।">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f4fb;--surface:#fff;--ink:#1b1b2f;--mute:#6b6b85;--line:#dcdcee;--brand:#4f46e5;--brand-ink:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#12121c;--surface:#1b1b2a;--ink:#ececf7;--mute:#9a9ab5;--line:#33334a;--brand:#7b73ff;--brand-ink:#0f0f1a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hind Siliguri",system-ui,sans-serif;font-size:16px;line-height:1.5}
+header{padding:20px 20px 4px;max-width:1100px;margin:auto}
+h1{margin:0;font-family:"Noto Serif Bengali",serif;font-size:clamp(24px,4vw,34px);line-height:1.25}
+header p{margin:4px 0 0;color:var(--mute)}
+main{max-width:1100px;margin:auto;padding:16px 20px 40px;display:grid;gap:20px;grid-template-columns:minmax(0,420px) minmax(0,1fr);align-items:start}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:14px}
+label{display:grid;gap:5px;font-weight:600;font-size:14px}
+input[type=text],input[type=url],textarea,select{width:100%;font:inherit;font-weight:400;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink)}
+textarea{resize:vertical;min-height:84px}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible,.seg label:focus-within{outline:3px solid var(--brand);outline-offset:1px}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+.row .fit{flex:none}
+button{font:inherit;font-weight:600;border:0;border-radius:9px;padding:10px 16px;cursor:pointer;background:var(--brand);color:var(--brand-ink)}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.55;cursor:wait}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg label{display:block;font-weight:500}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:block;padding:7px 13px;border:1px solid var(--line);border-radius:999px;cursor:pointer;background:var(--bg)}
+.seg input:checked+span{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+input[type=color]{width:100%;height:42px;padding:3px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.status{min-height:20px;font-size:14px;color:var(--mute)}
+.status.err{color:#d13b3b}
+.stage{display:grid;gap:12px;position:sticky;top:12px}
+.stage canvas{width:100%;height:auto;border-radius:10px;border:1px solid var(--line);background:#ccc;display:block}
+@media(max-width:820px){.stage{position:static}}
+@media(prefers-reduced-motion:no-preference){button{transition:transform .12s}button:active{transform:scale(.97)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>নিউজ ফটো কার্ড জেনারেটর</h1>
+  <p>নিউজের লিংক দিন — শিরোনাম আর ছবি বসে ফটো কার্ড রেডি।</p>
+</header>
+<main>
+  <section class="panel" aria-label="কার্ড সেটিংস">
+    <label>নিউজের লিংক
+      <div class="row">
+        <input type="url" id="link" placeholder="https://...">
+        <button class="fit" id="loadBtn" type="button">লোড করুন</button>
+      </div>
+    </label>
+    <div class="status" id="status" role="status"></div>
+    <label>শিরোনাম
+      <textarea id="headline" placeholder="এখানে নিউজের শিরোনাম লিখুন">সরকারি কর্মকর্তাদের জন্য নতুন নির্দেশনা জারি, কার্যকর আগামী মাস থেকে</textarea>
+    </label>
+    <label>ছবি
+      <div class="row">
+        <input type="file" id="file" accept="image/*">
+      </div>
+    </label>
+    <div class="row">
+      <label>সূত্র / পোর্টাল
+        <input type="text" id="source" value="দৈনিক সংবাদ">
+      </label>
+      <label>তারিখ
+        <input type="text" id="date">
+      </label>
+    </div>
+    <div>
+      <div style="font-weight:600;font-size:14px;margin-bottom:6px">টেমপ্লেট</div>
+      <div class="seg" id="tpl">
+        <label><input type="radio" name="tpl" value="classic" checked><span>ক্লাসিক</span></label>
+        <label><input type="radio" name="tpl" value="overlay"><span>ওভারলে</span></label>
+        <label><input type="radio" name="tpl" value="breaking"><span>ব্রেকিং</span></label>
+      </div>
+    </div>
+    <div>
+      <div style="font-weight:600;font-size:14px;margin-bottom:6px">সাইজ</div>
+      <div class="seg" id="ratio">
+        <label><input type="radio" name="ratio" value="1080x1080" checked><span>১:১</span></label>
+        <label><input type="radio" name="ratio" value="1080x1350"><span>৪:৫</span></label>
+        <label><input type="radio" name="ratio" value="1280x720"><span>১৬:৯</span></label>
+      </div>
+    </div>
+    <label>অ্যাকসেন্ট রং
+      <input type="color" id="accent" value="#4f46e5">
+    </label>
+  </section>
+
+  <section class="stage" aria-label="প্রিভিউ">
+    <canvas id="cv" width="1080" height="1080"></canvas>
+    <div class="row">
+      <button id="dl" type="button">PNG ডাউনলোড</button>
+      <button class="ghost" id="cp" type="button">কপি করুন</button>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+let img = null, drawing = 0;
+
+$('date').value = new Date().toLocaleDateString('bn-BD', {day:'numeric', month:'long', year:'numeric'});
+
+const val = n => document.querySelector(`input[name=${n}]:checked`).value;
+const setStatus = (t, err) => { const s = $('status'); s.textContent = t; s.className = 'status' + (err ? ' err' : ''); };
+
+function loadImage(src) {
+  return new Promise((res, rej) => {
+    const i = new Image();
+    i.crossOrigin = 'anonymous';
+    i.onload = () => res(i);
+    i.onerror = () => rej(new Error('ছবি লোড হয়নি'));
+    i.src = src;
+  });
+}
+
+function cover(i, x, y, w, h) {
+  const r = Math.max(w / i.width, h / i.height);
+  const sw = w / r, sh = h / r;
+  ctx.drawImage(i, (i.width - sw) / 2, (i.height - sh) / 2, sw, sh, x, y, w, h);
+}
+
+function wrap(text, maxW) {
+  const lines = []; let line = '';
+  for (const word of text.trim().split(/\s+/)) {
+    const t = line ? line + ' ' + word : word;
+    if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = word; } else line = t;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function headline(text, x, y, w, h, color, max, min) {
+  const fam = '"Noto Serif Bengali","Hind Siliguri",serif';
+  let size = max, lines;
+  for (; size >= min; size -= 2) {
+    ctx.font = `800 ${size}px ${fam}`;
+    lines = wrap(text, w);
+    if (lines.length * size * 1.4 <= h) break;
+  }
+  ctx.fillStyle = color; ctx.textBaseline = 'top';
+  const th = lines.length * size * 1.4;
+  let ty = y + (h - th) / 2;
+  lines.forEach(l => { ctx.fillText(l, x, ty); ty += size * 1.4; });
+}
+
+function placeholder(x, y, w, h) {
+  const g = ctx.createLinearGradient(x, y, x + w, y + h);
+  g.addColorStop(0, '#3b3a6b'); g.addColorStop(1, '#1d1d3a');
+  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  ctx.font = '600 34px "Hind Siliguri",sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('ছবি যোগ করুন', x + w / 2, y + h / 2);
+  ctx.textAlign = 'left';
+}
+
+function pic(x, y, w, h) { img ? cover(img, x, y, w, h) : placeholder(x, y, w, h); }
+
+function meta(x, y, color, align) {
+  ctx.font = '600 30px "Hind Siliguri",sans-serif';
+  ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.textAlign = align || 'left';
+  ctx.fillText($('source').value, x, y);
+  if (align === 'right') ctx.fillText($('date').value, x, y);
+  ctx.textAlign = 'left';
+}
+
+function render() {
+  const [W, H] = val('ratio').split('x').map(Number);
+  cv.width = W; cv.height = H;
+  const accent = $('accent').value, text = $('headline').value || 'শিরোনাম লিখুন';
+  const t = val('tpl'), pad = Math.round(W * 0.06);
+  ctx.clearRect(0, 0, W, H);
+  ctx.textAlign = 'left';
+
+  if (t === 'classic') {
+    const ih = Math.round(H * 0.56);
+    pic(0, 0, W, ih);
+    ctx.fillStyle = accent; ctx.fillRect(0, ih, W, H - ih);
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(0, H - 86, W, 86);
+    headline(text, pad, ih + 20, W - pad * 2, H - ih - 120, '#fff', Math.round(W * 0.062), 34);
+    meta(pad, H - 43, '#fff');
+    meta(W - pad, H - 43, 'rgba(255,255,255,.85)', 'right');
+    ctx.fillStyle = '#fff'; ctx.fillRect(pad, ih - 5, 120, 10);
+  }
+
+  if (t === 'overlay') {
+    pic(0, 0, W, H);
+    const g = ctx.createLinearGradient(0, H * 0.3, 0, H);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.62, 'rgba(0,0,0,.82)'); g.addColorStop(1, 'rgba(0,0,0,.95)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const bh = H * 0.34, by = H - bh - 100;
+    ctx.fillStyle = accent; ctx.fillRect(pad, by, 10, bh);
+    headline(text, pad + 34, by, W - pad * 2 - 34, bh, '#fff', Math.round(W * 0.064), 34);
+    meta(pad, H - 52, '#fff');
+    meta(W - pad, H - 52, 'rgba(255,255,255,.8)', 'right');
+  }
+
+  if (t === 'breaking') {
+    const ih = Math.round(H * 0.6);
+    pic(0, 0, W, ih);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, ih, W, H - ih);
+    ctx.fillStyle = accent; ctx.fillRect(0, ih, W, 12);
+    const tag = 'ব্রেকিং নিউজ';
+    ctx.font = '700 38px "Hind Siliguri",sans-serif';
+    const tw = ctx.measureText(tag).width + 56;
+    ctx.fillStyle = '#d61f1f'; ctx.fillRect(pad, ih - 38, tw, 76);
+    ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(tag, pad + 28, ih + 1);
+    headline(text, pad, ih + 52, W - pad * 2, H - ih - 150, '#16162a', Math.round(W * 0.058), 32);
+    meta(pad, H - 42, accent);
+    meta(W - pad, H - 42, '#6b6b85', 'right');
+  }
+}
+
+async function draw() {
+  const id = ++drawing;
+  try {
+    await Promise.all([
+      document.fonts.load('800 40px "Noto Serif Bengali"', 'বাংলা'),
+      document.fonts.load('600 30px "Hind Siliguri"', 'বাংলা')
+    ]);
+  } catch (e) {}
+  if (id === drawing) render();
+}
+
+['headline', 'source', 'date', 'accent'].forEach(i => $(i).addEventListener('input', draw));
+document.querySelectorAll('input[type=radio]').forEach(r => r.addEventListener('change', draw));
+
+$('file').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const url = URL.createObjectURL(f);
+  loadImage(url).then(i => { img = i; draw(); setStatus('ছবি বসানো হয়েছে।'); })
+    .catch(() => setStatus('ছবিটি খোলা যায়নি। অন্য ফাইল দিন।', true));
+});
+
+async function fetchHtml(url) {
+  const proxies = [
+    u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+    u => 'https://corsproxy.io/?' + encodeURIComponent(u)
+  ];
+  for (const p of proxies) {
+    try {
+      const r = await fetch(p(url));
+      if (r.ok) return await r.text();
+    } catch (e) {}
+  }
+  throw new Error('fetch failed');
+}
+
+$('loadBtn').addEventListener('click', async () => {
+  const url = $('link').value.trim();
+  if (!/^https?:\/\//i.test(url)) { setStatus('সঠিক লিংক দিন (https:// দিয়ে শুরু)।', true); return; }
+  const btn = $('loadBtn'); btn.disabled = true; setStatus('নিউজ লোড হচ্ছে...');
+  try {
+    const html = await fetchHtml(url);
+    const d = new DOMParser().parseFromString(html, 'text/html');
+    const m = n => (d.querySelector(`meta[property="${n}"],meta[name="${n}"]`) || {}).content || '';
+    const title = (m('og:title') || m('twitter:title') || (d.title || '')).trim();
+    const site = (m('og:site_name') || new URL(url).hostname.replace(/^www\./, '')).trim();
+    let image = m('og:image') || m('twitter:image');
+    if (title) $('headline').value = title.replace(/\s*[|\-–—]\s*[^|\-–—]{2,30}$/, '').trim() || title;
+    $('source').value = site;
+    if (image) {
+      image = new URL(image, url).href;
+      try {
+        img = await loadImage('https://wsrv.nl/?url=' + encodeURIComponent(image));
+        setStatus('শিরোনাম আর ছবি বসে গেছে।');
+      } catch (e) {
+        setStatus('শিরোনাম বসেছে, কিন্তু ছবি আসেনি। ছবি ফাইল আপলোড করুন।', true);
+      }
+    } else setStatus('শিরোনাম বসেছে। এই পেজে ছবি পাওয়া যায়নি, ফাইল আপলোড করুন।', true);
+    draw();
+  } catch (e) {
+    setStatus('লিংক থেকে ডেটা আনা যায়নি। শিরোনাম লিখুন আর ছবি আপলোড করুন।', true);
+  }
+  btn.disabled = false;
+});
+
+$('dl').addEventListener('click', () => {
+  render();
+  cv.toBlob(b => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = 'photo-card-' + Date.now() + '.png';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, 'image/png');
+});
+
+$('cp').addEventListener('click', () => {
+  cv.toBlob(async b => {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({'image/png': b})]);
+      setStatus('কার্ড কপি হয়েছে।');
+    } catch (e) { setStatus('কপি হয়নি। ডাউনলোড করুন।', true); }
+  }, 'image/png');
+});
+
+draw();
+</script>
+</body>
+</html>
